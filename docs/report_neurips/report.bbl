@@ -1,4 +1,4 @@
-\begin{thebibliography}{9}
+\begin{thebibliography}{15}
 \providecommand{\natexlab}[1]{#1}
 \providecommand{\url}[1]{\texttt{#1}}
 \expandafter\ifx\csname urlstyle\endcsname\relax
@@ -15,6 +15,16 @@ Hugo Dalla-Torre, Liam Gonzalez, Javier Mendoza-Revilla, Nicolas~Lopez
   models for human genomics.
 \newblock \emph{bioRxiv}, pages 2023--01, 2023.
 
+\bibitem[Dehghani et~al.(2023)Dehghani, Djolonga, Mustafa, Padlewski, Heek,
+  Gilmer, Steiner, Caron, Geirhos, Alabdulmohsin, et~al.]{dehghani2023vit22b}
+Mostafa Dehghani, Josip Djolonga, Basil Mustafa, Piotr Padlewski, Jonathan
+  Heek, Justin Gilmer, Andreas Steiner, Mathilde Caron, Robert Geirhos, Ibrahim
+  Alabdulmohsin, et~al.
+\newblock Scaling vision transformers to 22 billion parameters.
+\newblock In \emph{Proceedings of the 40th International Conference on Machine
+  Learning (ICML)}, 2023.
+\newblock arXiv:2302.05442.
+
 \bibitem[Devlin et~al.(2019)Devlin, Chang, Lee, and Toutanova]{devlin2019bert}
 Jacob Devlin, Ming-Wei Chang, Kenton Lee, and Kristina Toutanova.
 \newblock {BERT}: Pre-training of deep bidirectional transformers for language
@@ -22,6 +32,25 @@ Jacob Devlin, Ming-Wei Chang, Kenton Lee, and Kristina Toutanova.
 \newblock In \emph{Proceedings of the 2019 Conference of the North American
   Chapter of the Association for Computational Linguistics}, pages 4171--4186,
   2019.
+
+\bibitem[Henry et~al.(2020)Henry, Dachapally, Pawar, and Chen]{henry2020qknorm}
+Alex Henry, Prudhvi~Raj Dachapally, Shubham Pawar, and Yuxuan Chen.
+\newblock Query-key normalization for transformers.
+\newblock \emph{arXiv preprint arXiv:2010.04245}, 2020.
+
+\bibitem[Kim et~al.(2026)Kim, Shin, Kim, Jung, Lee, Lee, Ahn, and
+  Han]{kim2026dnachunker}
+Taewon Kim, Jihwan Shin, Hyomin Kim, Youngmok Jung, Jonghoon Lee, Won-Chul Lee,
+  Sungsoo Ahn, and Insu Han.
+\newblock {DNAChunker}: Learnable tokenization for {DNA} language models.
+\newblock In \emph{International Conference on Machine Learning (ICML)}, 2026.
+\newblock arXiv:2601.03019.
+
+\bibitem[Ledneva and Kuznetsov(2026)]{ledneva2026ldarnet}
+Daria Ledneva and Denis Kuznetsov.
+\newblock {LDARNet}: {DNA} adaptive representation network with learnable
+  tokenization for genomic modeling.
+\newblock \emph{arXiv preprint arXiv:2606.04552}, 2026.
 
 \bibitem[Morales-Pastor et~al.(2024)Morales-Pastor, V{\'a}zquez-Reza,
   Wiecz{\'o}r, Valverde, Gil-Sorribes, Miquel-Oliver, Ciudad, and
@@ -42,6 +71,16 @@ Eric Nguyen, Michael Poli, Marjan Faizi, Armin Thomas, Michael Wornow, Callum
   resolution.
 \newblock In \emph{Advances in Neural Information Processing Systems
   (NeurIPS)}, volume~36, pages 43177--43201, 2023.
+
+\bibitem[Qiao et~al.(2024)Qiao, Ye, Ren, Bai, Liang, Ma, Dong, and
+  Ouyang]{qiao2024mxdna}
+Lifeng Qiao, Peng Ye, Yuchen Ren, Weiqiang Bai, Chaoqi Liang, Xinzhu Ma,
+  Nanqing Dong, and Wanli Ouyang.
+\newblock Model decides how to tokenize: Adaptive {DNA} sequence tokenization
+  with {MxDNA}.
+\newblock In \emph{Advances in Neural Information Processing Systems
+  (NeurIPS)}, 2024.
+\newblock arXiv:2412.13716.
 
 \bibitem[Schiff et~al.(2024)Schiff, Kao, Gokaslan, Dao, Gu, and
   Kuleshov]{schiff2024caduceus}
@@ -80,5 +119,12 @@ Yi~Tay, Vinh~Q. Tran, Sebastian Ruder, Jai Gupta, Hyung~Won Chung, Dara Bahri,
   tokenization.
 \newblock In \emph{International Conference on Learning Representations
   (ICLR)}, 2022.
+
+\bibitem[Zhang and Sennrich(2019)]{zhang2019rmsnorm}
+Biao Zhang and Rico Sennrich.
+\newblock Root mean square layer normalization.
+\newblock In \emph{Advances in Neural Information Processing Systems
+  (NeurIPS)}, 2019.
+\newblock arXiv:1910.07467.
 
 \end{thebibliography}

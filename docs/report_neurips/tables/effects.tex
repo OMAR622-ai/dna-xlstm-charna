@@ -1,0 +1,13 @@
+\begin{tabular}{llcccccc}
+\toprule
+& & Tasks & Sign & \multicolumn{4}{c}{Mean difference} \\
+\cmidrule(lr){5-8}
+Factor changed & From $\rightarrow$ to & up / tie / down & test $p$ & Histone & Enhancers & Promoters & Splice \\
+\midrule
+Tokenizer & T++, 1e-2 $\rightarrow$ GBST-T++, 1e-2 & 15 / 0 / 3 & 0.0075 & $+0.036$ & $+0.011$ & $+0.002$ & $0.000$ \\
+Pretraining LR & GBST-T++, 1e-2 $\rightarrow$ GBST-T++, 2e-3 & 10 / 2 / 6 & 0.45 & $+0.003$ & $+0.004$ & $-0.014$ & $+0.030$ \\
+Normalization & GBST-T++, 2e-3 $\rightarrow$ GBST-BERT, 2e-3 & 16 / 0 / 2 & 0.0013 & $+0.040$ & $-0.007$ & $+0.011$ & $+0.003$ \\
+\midrule
+Total & T++, 1e-2 $\rightarrow$ GBST-BERT, 2e-3 & 16 / 0 / 2 & 0.0013 & $+0.078$ & $+0.007$ & $0.000$ & $+0.032$ \\
+\bottomrule
+\end{tabular}

@@ -18,6 +18,7 @@
 \usepackage{caption}
 \usepackage{enumitem}
 \usepackage{courier}
+\usepackage{pdflscape}
 
 \definecolor{linkblue}{HTML}{1F5A85}
 \hypersetup{colorlinks=true,linkcolor=linkblue,citecolor=linkblue,urlcolor=linkblue}
@@ -46,18 +47,22 @@ at every position it builds candidate blocks of several lengths and learns how m
 receives. We ask whether this idea transfers to DNA at the small scale of DNA-xLSTM. We implement
 the architecture in the DNA-xLSTM code base and pretrain a 2.1M-parameter model, GBST-BERT, by
 masked language modelling on the human genome (hg38) under the short-context protocol of Bio-xLSTM
-(10,000 steps, 10.5B bases), next to a Transformer++ control of the same shape. We then fine-tune
-both models on the 18 Nucleotide Transformer tasks with 10 seeds each and compare them with the
-values published for Bio-xLSTM's models. Pretraining does not separate the two models (test
-accuracy on masked bases 56.44\% vs.\ 56.33\%). Downstream, GBST-BERT has the best mean of seven
-models on 13 tasks and exceeds the control on 16 of 18, with the largest gains on histone marks and
-splice sites; it is weakest on enhancers. GBST places 98\% of its weight on single bases, so it
-does not learn multi-base units on human DNA. We suspect the gain comes from its convolution, but
-the control also differs in normalization and learning-rate tuning, so this remains to be tested
-with an ablation. Finally, we show that the weak enhancer scores coincide with a train--test
-mismatch in the benchmark itself: a plain 4-mer classifier shows the same drop from validation to
-test, and a quarter of the test sequences are exact copies of training sequences. Code, trained
-models and an executed notebook that reproduces every table are public.
+(10,000 steps, 10.5B bases). Two further models of the same shape show where its performance comes
+from: Transformer++, which reads single bases, and GBST-T++, which is Transformer++ with GBST as its
+input. We fine-tune all models on the 18 Nucleotide Transformer tasks with 10 seeds each and compare
+them with the values published for Bio-xLSTM's models. GBST-BERT has the best mean of nine models on
+13 tasks and exceeds Transformer++ on 16 of 18, with the largest gains on histone marks. Changing one
+factor at a time splits this lead. At the same learning rate, adding GBST to Transformer++ raises the
+score on 15 of 18 tasks (histone mean $+0.036$ MCC); replacing RMSNorm by LayerNorm with query--key
+normalization raises it on 16 of 18 (histone mean $+0.040$); the pretraining learning rate has no
+consistent effect. The input module and the normalization therefore contribute about equally. The
+gain does not come from learned multi-base units: in every fully trained model, GBST places at least
+92\% of its weight on single bases. Pretraining loss was a poor guide: the model with the lowest loss
+is not the best one downstream, and a 500-step learning-rate check did not predict the full run.
+Finally, the weak enhancer scores coincide with a train--test mismatch in the benchmark itself: a
+plain 4-mer classifier shows the same drop from validation to test, and a quarter of the test
+sequences are exact copies of training sequences. Each model was pretrained once, so small
+differences should not be over-read.
 \end{abstract}
 
 \section*{Ten questions and answers}
@@ -72,35 +77,39 @@ models and an executed notebook that reproduces every table are public.
   (Section~\ref{sec:intro}).
 
   \item[3. What was built?] GBST-BERT: GBST followed by a bidirectional 4-block Transformer encoder,
-  2,107,392 parameters, added to the DNA-xLSTM code base. It comes with 26 automated tests, a one-file
-  version of the model and a notebook covering the whole pipeline (Section~\ref{sec:method}).
+  2,107,392 parameters, added to the DNA-xLSTM code base. A second variant, GBST-T++, combines GBST with
+  the encoder of Transformer++. The code comes with 26 automated tests, a one-file version of the model
+  and a notebook (Section~\ref{sec:method}).
 
-  \item[4. How was it trained?] By masked language modelling on hg38, with the short-context protocol
-  of Bio-xLSTM: 10,000 steps of $2^{20}$ bases, 10.5B bases in total (Section~\ref{sec:setup}).
+  \item[4. How were the models trained?] By masked language modelling on hg38, with the short-context
+  protocol of Bio-xLSTM: 10,000 steps of $2^{20}$ bases, 10.5B bases per model
+  (Section~\ref{sec:setup}).
 
-  \item[5. How was it evaluated?] On masked-base prediction, and on the 18 Nucleotide Transformer tasks
-  (10 seeds), next to a Transformer++ control and the
-  values published in Bio-xLSTM. No choice was made on test data.
+  \item[5. How were they evaluated?] On masked-base prediction, and on the 18 Nucleotide Transformer
+  tasks (10 seeds), next to the Transformer++ control and the values published in Bio-xLSTM. No choice
+  was made on test data.
 
-  \item[6. What is the main result?] Pretraining is a tie (56.44\% vs.\ 56.33\%). On the NT tasks
-  GBST-BERT has the best mean of seven models on 13 of 18 and exceeds its control on 16 of 18.
+  \item[6. What is the main result?] GBST-BERT has the best mean of nine models on 13 of 18 tasks and
+  exceeds Transformer++ on 16 of 18. Its masked-base prediction is not better (56.44\% vs.\ 56.33\%).
 
-  \item[7. Did GBST learn DNA ``words''?] No. The final model places 98\% of its weight on single
-  bases, so it does not form multi-base units on human DNA in this setup (Section~\ref{sec:gbstres}).
+  \item[7. Did GBST learn DNA ``words''?] No. The fully trained models place 93\% to 98\% of GBST's
+  weight on single bases, so GBST does not form multi-base units on human DNA in this setup
+  (Section~\ref{sec:gbstres}).
 
-  \item[8. Does this prove that the tokenizer causes the gain?] No. The control also differs in
-  normalization and in how its learning rate was chosen, and each model was pretrained once. We
-  suspect GBST's convolution, but that is untested; replacing GBST with an embedding table in the same
-  model would settle it (Section~\ref{sec:disc}).
+  \item[8. Does the tokenizer cause the gain?] In part. With normalization and learning rate held equal,
+  adding GBST improves 15 of 18 tasks. Changing the normalization improves 16 of 18 by a similar amount.
+  As GBST reads single bases, we suspect that its convolution does the work, but that is untested, and
+  each model was pretrained once (Sections~\ref{sec:decomp} and~\ref{sec:disc}).
 
   \item[9. Why are enhancers the weakest tasks?] Both enhancer tasks score far lower on test than on
   validation, unlike the other 16 tasks, and a plain 4-mer classifier shows the same drop. This points
   to a train--test mismatch in the dataset. A quarter of the test sequences are also exact copies of
   training sequences (Section~\ref{sec:enh}).
 
-  \item[10. Can the results be reproduced, and what comes next?] The notebook re-computes all tables
-  and figures from the saved runs and repeats one fine-tuning job; switches repeat the
-  long runs. The next steps are the ablation in question 8 and repeated pretraining with other seeds.
+  \item[10. Can the results be reproduced, and what comes next?] The notebook re-computes the results
+  of GBST-BERT and Transformer++ from the saved runs and repeats one fine-tuning job; switches repeat the
+  long runs of the first two models. The next steps are repeated pretraining with other seeds and a
+  convolution-only variant of GBST.
 \end{description}
 
 \section{Introduction}\label{sec:intro}
@@ -135,6 +144,15 @@ on 62 million sequences. It reports a lower loss than single-character input in 
 example 0.498 vs.\ 0.508 for its 5M model. If such a module also helps on DNA, it would be a cheap
 addition: in our model it accounts for 3.3\% of the parameters.
 
+\textbf{Learned tokenization of DNA is an active topic.} MxDNA \citep{qiao2024mxdna} learns its units
+with a sparse mixture of convolution experts and a deformable convolution. DNAChunker
+\citep{kim2026dnachunker} and LDARNet \citep{ledneva2026ldarnet} learn where to place token boundaries
+and shorten the sequence accordingly. All three report gains over fixed tokenizations, and LDARNet, a
+110M-parameter model, attributes its gains to the learned boundaries in a compute-matched experiment.
+These models differ from ours in size and mechanism: GBST without downsampling sets no boundaries and
+keeps one vector per base. Whether this simpler form of learned tokenization helps a 2M-parameter DNA
+model, and for what reason, has to our knowledge not been tested.
+
 \textbf{Why the small-model setting.} DNA-xLSTM \citep{schmidinger2024bioxlstm} shows that 2M-parameter
 models can be strong on DNA, and it publishes a complete protocol: data, training budget, fine-tuning
 procedure, and scores of several architectures. This gives a fixed reference. A small model is also
@@ -143,19 +161,27 @@ shared GPUs.
 
 \textbf{Why a controlled comparison is needed.} Published DNA models differ in many ways at once:
 size, architecture, training data, number of training steps and fine-tuning budget. When one of them
-scores higher, it is rarely clear which difference is responsible. To isolate the input module we
-keep everything else as fixed as possible: GBST-BERT and Transformer++ have the same encoder width
-and depth, nearly the same number of parameters (2.11M vs.\ 2.04M), the same pretraining data and
-budget, and the same fine-tuning protocol. Comparing with Bio-xLSTM's published values then places
-both models among other architectures of the same size, trained under the same protocol.
+scores higher, it is rarely clear which difference is responsible. The same problem appears at small
+scale. GBST-BERT and Transformer++ share encoder width and depth, data, budget and fine-tuning protocol,
+and have nearly the same number of parameters (2.11M vs.\ 2.04M), but they differ in three respects: the
+input module, the normalization layers and the pretraining learning rate. A comparison of these two
+models alone cannot say which of the three matters.
 
-\textbf{What this report does.} We implement GBST-BERT inside the DNA-xLSTM code base, so that it
-uses the same data pipeline, training loop and evaluation scripts as the published models, and test
-it against a separate implementation of ChaRNABERT's equations. We pretrain both models on hg38 and
-fine-tune them on 18 tasks with 10 seeds each, giving 384 fine-tuning runs. We then look inside the
-model to see which block sizes GBST uses, and we examine the weakest result, the enhancer tasks, with
-a simple baseline that needs no neural network. All runs, code and trained models are public, and a
-notebook re-computes every table and figure from the saved runs.
+\textbf{Separating tokenizer, normalization and learning rate.} Normalization is not a detail.
+Transformer++ uses RMSNorm \citep{zhang2019rmsnorm}. GBST-BERT uses LayerNorm and, following ChaRNABERT,
+also normalizes queries and keys, a technique introduced to keep the attention softmax from saturating
+\citep{henry2020qknorm} and later used to stabilize training
+\citep{dehghani2023vit22b,moralespastor2024charnabert}. We therefore add a third model, \emph{GBST-T++}: Transformer++ with GBST as
+its input. We pretrain it twice, at the learning rate of Transformer++ ($1\mathrm{e}{-2}$) and at that
+of GBST-BERT ($2\mathrm{e}{-3}$). The path from Transformer++ to GBST-BERT then consists of three steps
+that each change one factor: first the tokenizer, then the learning rate, then the normalization.
+
+\textbf{What this report does.} We implement GBST-BERT and GBST-T++ inside the DNA-xLSTM code base, so
+that they use the same data pipeline, training loop and evaluation scripts as the published models, and
+test GBST against a separate implementation of ChaRNABERT's equations. We complete four pretraining runs
+on hg38 and fine-tune each resulting model on 18 tasks with 10 seeds, giving 768 fine-tuning runs. We then look inside
+the models to see which block sizes GBST uses, and we examine the weakest result, the enhancer tasks,
+with a simple baseline that needs no neural network.
 
 \textbf{Research questions.} We keep ChaRNABERT's architecture and change the data, and we ask:
 \begin{enumerate}
@@ -163,26 +189,30 @@ notebook re-computes every table and figure from the saved runs.
   \item[\textbf{RQ2.}] Does it improve downstream prediction, relative to a same-shape control and to
   published models of similar size?
   \item[\textbf{RQ3.}] What does GBST learn on DNA: does it form multi-base units?
+  \item[\textbf{RQ4.}] How much of the difference between GBST-BERT and Transformer++ is due to the
+  tokenizer, to the normalization and to the pretraining learning rate?
 \end{enumerate}
 
 \textbf{Contributions.}
 \begin{itemize}
-  \item An implementation of GBST-BERT in the DNA-xLSTM code base, tested against a reference
+  \item An implementation of GBST-BERT and GBST-T++ in the DNA-xLSTM code base, tested against a reference
   implementation of the published equations, and released with a one-file model and a notebook.
-  \item A comparison with Transformer++ in pretraining and on 18 downstream tasks (384 fine-tuning
-  runs), reported with all repeats.
+  \item A comparison with Transformer++ in pretraining and on 18 downstream tasks (768 fine-tuning
+  runs), reported with the spread over all repeats.
+  \item A one-factor-at-a-time analysis that separates the effects of tokenizer, normalization and
+  pretraining learning rate.
   \item An analysis of what GBST learned on DNA, which differs from the motivation for using it.
   \item A diagnosis of the two NT enhancer tasks, which affects how these tasks should be read.
 \end{itemize}
 
-\textbf{Summary of findings.} The answer to RQ1 is no: after 10.5B bases both models predict masked
-bases equally well (56.44\% vs.\ 56.33\%). The answer to RQ2 is a qualified yes: GBST-BERT has the
-best mean of seven models on 13 of 18 tasks and exceeds the control on 16 (sign test $p=0.0013$),
-with gains of up to $+0.190$ MCC on histone marks, but it is clearly behind the best published model
-on enhancers (MCC 0.336 vs.\ 0.546). The answer to RQ3 is unexpected: GBST puts 98\% of its weight
-on single bases, so the tokenizer does not do what motivated it. Because the control is not an exact
-copy of GBST-BERT without GBST, these results show that GBST-BERT is a strong small DNA model, but
-not yet that the tokenizer causes its advantage.
+\textbf{Summary of findings.} \emph{RQ1:} GBST-BERT does not predict masked bases better than
+Transformer++ (56.44\% vs.\ 56.33\%), but GBST-T++ at the same learning rate as Transformer++ does
+(57.03\%); this rests on one run each. \emph{RQ2:} GBST-BERT has the best mean of nine models on 13 of
+18 tasks and exceeds Transformer++ on 16 (sign test $p=0.0013$), with gains of up to $+0.190$ MCC on
+histone marks, but it is clearly behind the best published model on enhancers (MCC 0.336 vs.\ 0.546).
+\emph{RQ3:} GBST puts 93\% to 98\% of its weight on single bases, so it does not do what motivated it.
+\emph{RQ4:} on histone marks, where most of the lead lies, tokenizer and normalization contribute about
+equally ($+0.036$ and $+0.040$ MCC), while the learning rate adds almost nothing ($+0.003$).
 
 Section~\ref{sec:background} gives background, Section~\ref{sec:method} the method,
 Section~\ref{sec:setup} the data and protocols, Section~\ref{sec:results} the results, and
@@ -194,10 +224,20 @@ Section~\ref{sec:disc} what they do and do not support.
 one token per base, as does HyenaDNA \citep{nguyen2023hyenadna}; the Nucleotide Transformer
 \citep{dallatorre2023nt} uses k-mers. GBST \citep{tay2022charformer} forms candidate blocks of
 characters and lets a scoring network weight them, which makes the tokenization differentiable.
-ChaRNABERT removes Charformer's downsampling, so that one output per character remains.
+ChaRNABERT removes Charformer's downsampling, so that one output per character remains. MxDNA
+\citep{qiao2024mxdna}, DNAChunker \citep{kim2026dnachunker} and LDARNet \citep{ledneva2026ldarnet}
+learn units for DNA directly.
+
+\textbf{Normalization.} LayerNorm subtracts the mean of each vector and divides by its standard
+deviation; RMSNorm \citep{zhang2019rmsnorm} only divides by the root mean square and is cheaper.
+Query--key (QK) normalization additionally rescales the queries and keys before their dot product, which
+limits how large the attention scores can become. \citet{henry2020qknorm} use an $\ell_2$ norm for this;
+like \citet{dehghani2023vit22b}, we use LayerNorm.
 
 \textbf{Evaluation.} Bio-xLSTM evaluates DNA models of 2M parameters on the 18 Nucleotide Transformer
-(NT) tasks. We reuse its reported values as references.
+(NT) tasks. We reuse its reported values as references. The ten histone tasks of this benchmark come from yeast
+\citep{dallatorre2023nt}, so for models pretrained on the human genome they also test transfer between
+species.
 
 \section{Method}\label{sec:method}
 
@@ -290,31 +330,44 @@ positions,
 in nats, so that uniform guessing among four bases gives $\ln 4 = 1.386$. Masking is applied to the
 input tokens, before GBST, so a masked base also removes information from the blocks around it.
 
-\subsection{Control model}\label{sec:control}
+\subsection{Comparison models}\label{sec:control}
 
-Transformer++-2M \citep[Table A3]{schmidinger2024bioxlstm} serves as the control. Table~\ref{tab:control}
-lists how the two models compare. It is a close control but not a perfect one, and the differences
-beyond GBST limit what can be concluded (Section~\ref{sec:disc}).
+Transformer++-2M \citep[Table A3]{schmidinger2024bioxlstm} serves as the control. It differs from
+GBST-BERT in the input module, the normalization and the pretraining learning rate. GBST-T++ sits between
+the two: it takes GBST from GBST-BERT and everything else in its encoder from Transformer++.
+Table~\ref{tab:control} lists all three.
 
 \begin{table}[h]
-  \caption{GBST-BERT and its control.}
+  \caption{The three models. GBST-T++ was pretrained at both learning rates.}
   \label{tab:control}
   \centering
   \small
   \setlength{\tabcolsep}{4pt}
-  \begin{tabular}{lll}
+  \begin{tabular}{llll}
     \toprule
-    & GBST-BERT & Transformer++ \\
+    & GBST-BERT & GBST-T++ & Transformer++ \\
     \midrule
-    Input layer & GBST (70,144 parameters) & embedding (3,072 parameters) \\
-    Encoder shape & 4 blocks, width 256, 8 heads, hidden 320 & same \\
-    Position, feed-forward & RoPE, SwiGLU & same \\
-    Normalization & LayerNorm + QK normalization & RMSNorm \\
-    Pretraining LR & $2\mathrm{e}{-3}$, from our search & $1\mathrm{e}{-2}$, from the paper \\
-    Total parameters & 2,107,392 & 2,036,992 \\
+    Input layer & GBST (70,144 par.) & GBST (70,144 par.) & embedding (3,072 par.) \\
+    Normalization & LayerNorm + QK norm. & RMSNorm & RMSNorm \\
+    Pretraining LR & $2\mathrm{e}{-3}$ & $1\mathrm{e}{-2}$ and $2\mathrm{e}{-3}$ & $1\mathrm{e}{-2}$ \\
+    Output layer & separate & separate & shared with embedding \\
+    Total parameters & 2,107,392 & 2,107,136 & 2,036,992 \\
+    \midrule
+    Encoder (all models) & \multicolumn{3}{l}{4 blocks, width 256, 8 heads, hidden size 320, RoPE, SwiGLU} \\
     \bottomrule
   \end{tabular}
 \end{table}
+
+This design gives three comparisons that each change one factor:
+\begin{itemize}
+  \item \emph{Tokenizer:} GBST-T++ vs.\ Transformer++, both at $1\mathrm{e}{-2}$ with RMSNorm.
+  \item \emph{Learning rate:} GBST-T++ at $2\mathrm{e}{-3}$ vs.\ $1\mathrm{e}{-2}$.
+  \item \emph{Normalization:} GBST-BERT vs.\ GBST-T++, both at $2\mathrm{e}{-3}$ with GBST.
+\end{itemize}
+``Tokenizer'' here means the whole GBST module, including its convolution and pointwise layer. One small
+difference comes with it: Transformer++ shares its embedding weights with the output layer, which has no
+counterpart in the GBST models. ``Normalization'' covers LayerNorm and QK normalization together; we did
+not separate them.
 
 \subsection{Fine-tuning}\label{sec:ft}
 
@@ -329,7 +382,7 @@ validation and test time the logits of both strands are averaged,
 
 \subsection{Implementation and tests}
 
-The model is in \texttt{models/charna/}, registered in the repository's training program; existing
+Both GBST models are in \texttt{models/charna/}, registered in the repository's training program; existing
 models are unchanged. A launcher runs the code on GPUs that cannot build \texttt{mamba\_ssm} and
 \texttt{flash\_attn}. All 26 automated tests pass. Among other things, they compare GBST with a slow
 reference implementation of the equations, check the parameter count against ChaRNABERT's Table 9,
@@ -350,7 +403,11 @@ $2^{20}$ bases per step, 10,000 steps (10.5B bases, about 4.5 passes over the tr
 sequence is replaced by its reverse complement with probability 0.5. For GBST-BERT, learning rates
 $\{5\mathrm{e}{-4},1\mathrm{e}{-3},2\mathrm{e}{-3},5\mathrm{e}{-3}\}$ were compared over 500 steps by
 validation loss, and $2\mathrm{e}{-3}$ was used; Transformer++ keeps the paper's $1\mathrm{e}{-2}$.
-Each model was pretrained once. Appendix~\ref{app:hparams} lists all settings.
+GBST-T++ was added after the first two models had been evaluated. It was first trained at
+$1\mathrm{e}{-2}$, to match Transformer++. A 500-step check at
+$\{2\mathrm{e}{-3},5\mathrm{e}{-3},1\mathrm{e}{-2}\}$, run afterwards, favoured the lower values, so it was
+trained a second time at $2\mathrm{e}{-3}$, which also matches GBST-BERT. We report both runs. Each
+configuration was pretrained once. Appendix~\ref{app:hparams} lists all settings.
 
 \textbf{NT benchmark.} The 18 tasks \citep{dallatorre2023nt} cover 10 histone marks, 2 enhancer tasks,
 3 promoter tasks and 3 splice-site tasks, with 200 to 600 bases per sequence
@@ -361,8 +418,8 @@ for histone marks and enhancers, F1 for promoters and for splice acceptors and d
 for all splice sites. Learning rate and batch size per task are those Bio-xLSTM selected for
 DNA-xLSTM-PH (its Table A5). On splice acceptors and donors these values made GBST-BERT collapse to
 one class (F1 0.663 in all first three donor runs), so $1\mathrm{e}{-3}$ and $5\mathrm{e}{-4}$ were
-also run for both models with 3 seeds, and the setting with the best mean \emph{validation} score
-was completed to 10 seeds.
+also run for all models with 3 seeds, and the setting with the best mean \emph{validation} score
+was completed to 10 seeds (Appendix~\ref{app:tasks}).
 
 \textbf{Enhancer diagnosis.} For Section~\ref{sec:enh}, we compare validation and test scores over all
 tasks and train a logistic regression on the frequencies of the 256 possible 4-mers (no neural network,
@@ -370,7 +427,10 @@ no pretraining) on 90\% of a training file, scoring it on the remaining 10\% and
 We also count test sequences with an exact copy in the training file, and check their labels.
 
 \textbf{Reporting.} As in Bio-xLSTM, we give the mean $\pm$ the range (maximum minus minimum) over
-seeds. Means within 0.0005 count as ties. The test sets were never used to choose a setting.
+seeds. Means within 0.0005 count as ties. For comparisons between our own models we also give 95\%
+Welch intervals over the 10 fine-tuning seeds, and two-sided sign tests over the 18 tasks. The tasks are
+related and the intervals do not include variation between pretraining runs, so both are only a guide.
+The test sets were never used to choose a setting.
 
 \section{Results}\label{sec:results}
 
@@ -379,63 +439,130 @@ seeds. Means within 0.0005 count as ties. The test sets were never used to choos
 \begin{figure}[t]
   \centering
   \includegraphics[width=\linewidth]{figures/pretraining_curves.pdf}
-  \caption{Validation loss. Left: learning-rate search for GBST-BERT over 500 steps, with
-  Transformer++ at its paper value. Right: full pretraining of both models.}
+  \caption{Validation loss (lower is better); numbers in the legends are learning rates. Left:
+  learning-rate checks over 500 steps. Right: full pretraining. GBST-T++ at
+  $2\mathrm{e}{-3}$ was validated at shifted steps because the number of GPUs changed during its run.}
   \label{fig:pretrain}
 \end{figure}
 
 \begin{table}[t]
   \caption{Masked-base prediction on 2,048 unseen test sequences (311,767 masked bases, identical
-  masks for both models).}
+  masks for all models).}
   \label{tab:pretrain}
   \centering
   \small
-  \begin{tabular}{lcc}
+  \begin{tabular}{lccc}
     \toprule
-    Model & Test loss (nats) & Accuracy \\
+    Model & Pretraining LR & Test loss (nats) & Accuracy \\
     \midrule
-    GBST-BERT & \textbf{0.9753} & \textbf{56.44\%} \\
-    Transformer++ & 0.9774 & 56.33\% \\
-    Random guess & 1.3863 & 25.00\% \\
-    Always the most common base & -- & 29.42\% \\
+    GBST-BERT & $2\mathrm{e}{-3}$ & 0.9753 & 56.44\% \\
+    GBST-T++ & $2\mathrm{e}{-3}$ & 0.9763 & 56.36\% \\
+    GBST-T++ & $1\mathrm{e}{-2}$ & \textbf{0.9639} & \textbf{57.03\%} \\
+    Transformer++ & $1\mathrm{e}{-2}$ & 0.9774 & 56.33\% \\
+    Random guess & -- & 1.3863 & 25.00\% \\
+    Always the most common base & -- & -- & 29.42\% \\
     \bottomrule
   \end{tabular}
 \end{table}
 
-Both models learn well beyond base composition (Table~\ref{tab:pretrain}). GBST-BERT is ahead on
-validation loss for most of training (Figure~\ref{fig:pretrain}), but the final gap of 0.11 percentage
-points cannot be interpreted with one run per model. Pretraining does not separate them.
+All models learn well beyond base composition (Table~\ref{tab:pretrain}). Three of the four runs end
+within 0.11 percentage points of each other, a gap that cannot be interpreted with one run per model.
+GBST-T++ at $1\mathrm{e}{-2}$ is better: it has the lowest validation loss at every measured point of the
+full runs (Figure~\ref{fig:pretrain}) and ends 0.70 points above Transformer++, which was trained at the
+same learning rate.
+
+The short learning-rate check did not predict this outcome. After 500 steps, GBST-T++ had a lower loss at
+$2\mathrm{e}{-3}$ (1.130) and $5\mathrm{e}{-3}$ (1.130) than at $1\mathrm{e}{-2}$ (1.161); after 10,000
+steps the order of $2\mathrm{e}{-3}$ and $1\mathrm{e}{-2}$ was reversed. This also bears on GBST-BERT,
+whose learning rate was chosen by the same kind of check and which was never trained at
+$1\mathrm{e}{-2}$.
 
 \subsection{What GBST learned}\label{sec:gbstres}
 
-We measure the share of GBST's weight on each block size, averaged over 8 hg38 sequences from
-different chromosomes. For blocks of 1/2/3/4 bases it is 72/22/5/1\% after 500 steps at learning rate
-$5\mathrm{e}{-4}$, but 98/2/0/0\% after 500 steps at $2\mathrm{e}{-3}$ and in the final model. GBST
-therefore does \emph{not} learn multi-base units on human DNA under this setup: at the learning rate
-we selected, it reads single bases almost exclusively. Each base has already been mixed with its
-neighbours by the convolution, so the module acts mainly as a learned local filter. The early
-difference between learning rates also shows that this outcome depends on training conditions.
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{figures/gbst_block_weights.pdf}
+  \caption{Share of GBST's weight on blocks of 1 to 4 bases, averaged over 8 hg38 sequences of 1,024 bases
+  from different chromosomes.}
+  \label{fig:blocks}
+\end{figure}
+
+We measure the share of GBST's weight on each block size (Figure~\ref{fig:blocks}). In all three fully
+trained models, single bases dominate: 98.0\% in GBST-BERT, 94.5\% in GBST-T++ at $2\mathrm{e}{-3}$ and
+92.6\% at $1\mathrm{e}{-2}$. Nearly all of the rest goes to blocks of two bases. GBST therefore does
+\emph{not} learn multi-base units on human DNA under this setup, and the third model shows that this is
+not a side effect of GBST-BERT's normalization or of one learning rate.
+
+Early in training the picture is less uniform. After 500 steps, longer blocks still hold 28\% of the
+weight in GBST-BERT at $5\mathrm{e}{-4}$ and 24\% in GBST-T++ at $1\mathrm{e}{-2}$. In the latter,
+this share falls to 7\% by the end of training. Each base has already been mixed with its
+neighbours by the convolution, so in its final state the module acts mainly as a learned local filter.
 
 \subsection{Nucleotide Transformer benchmark}
 
 \begin{table}[t]
-  \caption{NT benchmark test scores, mean $\pm$ range over 10 seeds. The first five columns are
-  Bio-xLSTM Table 1; the last two are ours. Bold: best mean (ties counted for each model).}
+  \caption{NT benchmark test scores, mean $\pm$ range over 10 seeds; numbers in the header are pretraining
+  learning rates. The first column is the best of the five models in Bio-xLSTM's Table 1, chosen per task.
+  Bold: best mean of all nine models (ties counted for each). Appendix~\ref{app:full} gives all nine.}
   \label{tab:nt}
   \centering
   \scriptsize
-  \setlength{\tabcolsep}{2.5pt}
-  \resizebox{\linewidth}{!}{\input{tables/nt_all.tex}}
+  \setlength{\tabcolsep}{3pt}
+  \resizebox{\linewidth}{!}{\input{tables/nt_ours.tex}}
 \end{table}
 
-GBST-BERT has the best mean on 13 of 18 tasks (Table~\ref{tab:nt}; xLSTM-PH 4, Mamba-PH 2, Mamba-PS 1,
-Transformer++ 0). It exceeds Transformer++ on 16 of 18 tasks (two-sided sign test over tasks
-$p=0.0013$; the tasks are related, so this value is only a guide). The largest gains are on histone
-marks (e.g.\ H3K4me3 $+0.190$, H3K4me2 $+0.142$, H4ac $+0.114$ MCC) and on splice donors ($+0.071$
-F1), while promoters differ by at most 0.005. Compared with the best paper model per task, GBST-BERT
-is higher on 12 tasks and tied on one. The splice tasks received an extra learning-rate check, which the
-paper's models did not need. Some GBST-BERT
-ranges are wide (H3K4me2 $\pm0.212$, H3K4me3 $\pm0.180$), so single runs are unreliable on these tasks.
+GBST-BERT has the best mean on 13 of 18 tasks (Table~\ref{tab:nt}; xLSTM-PH 4, Mamba-PH 2, GBST-T++ at
+$1\mathrm{e}{-2}$ 1, the others 0). It exceeds Transformer++ on 16 of 18 tasks (sign test $p=0.0013$). The
+largest gains are on histone marks (e.g.\ H3K4me3 $+0.190$, H3K4me2 $+0.142$, H4ac $+0.114$ MCC) and on
+splice donors ($+0.071$ F1), while promoters differ by at most 0.005. Compared with the best paper model
+per task, GBST-BERT is higher on 12 tasks and tied on one; GBST-T++ is higher on 3 tasks at
+$2\mathrm{e}{-3}$ and on 2 at $1\mathrm{e}{-2}$, and Transformer++ on 1. The splice tasks received an extra
+learning-rate check, which the paper's models did not need. Some GBST-BERT ranges are wide (H3K4me2
+$\pm0.212$, H3K4me3 $\pm0.180$), so single runs are unreliable on these tasks.
+
+\subsection{Tokenizer, normalization or learning rate?}\label{sec:decomp}
+
+\begin{table}[t]
+  \caption{From Transformer++ to GBST-BERT, one factor at a time. ``Up / tie / down'' counts the 18 tasks;
+  the right-hand columns average the score differences within each task group (histone and enhancers: MCC;
+  promoters: F1; splice sites: accuracy and F1). T++: Transformer++.}
+  \label{tab:effects}
+  \centering
+  \small
+  \setlength{\tabcolsep}{4pt}
+  \resizebox{\linewidth}{!}{\input{tables/effects.tex}}
+\end{table}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{figures/nt_paired.pdf}
+  \caption{The three one-factor comparisons, per task. Each point is a difference between two mean test
+  scores over 10 fine-tuning seeds, with its 95\% interval. The intervals do not include variation between
+  pretraining runs.}
+  \label{fig:paired}
+\end{figure}
+
+Table~\ref{tab:effects} and Figure~\ref{fig:paired} split the lead of GBST-BERT into its three parts.
+
+\textbf{Tokenizer.} At the same learning rate and with the same normalization, GBST-T++ scores higher than
+Transformer++ on 15 of 18 tasks ($p=0.0075$). The gain is concentrated on histone marks ($+0.036$ MCC on
+average, up to $+0.127$ on H3K4me3). It is lower on H3, \texttt{enhancers} and splice donors, in no case
+clearly so. The donor result is affected by failed runs: three of ten seeds scored 0.663, 0.663
+and 0.802, and the other seven between 0.964 and 0.975.
+
+\textbf{Normalization.} At $2\mathrm{e}{-3}$ and with GBST in both models, LayerNorm with QK normalization
+scores higher than RMSNorm on 16 of 18 tasks ($p=0.0013$), again mainly on histone marks ($+0.040$ MCC on
+average). On promoters the differences are small, but the interval excludes zero on all three tasks.
+
+\textbf{Learning rate.} For GBST-T++, $2\mathrm{e}{-3}$ is higher than $1\mathrm{e}{-2}$ on 10 tasks, tied
+on 2 and lower on 6 ($p=0.45$). Most differences are within the spread between seeds. The clearest one
+favours $1\mathrm{e}{-2}$ (\texttt{promoter\_tata}, $-0.039$). The large difference on splice donors
+($+0.086$) cannot be credited to pretraining, because the two models also used different fine-tuning
+learning rates there ($1\mathrm{e}{-3}$ and $3\mathrm{e}{-3}$, each chosen on validation data), and no
+donor run failed at $1\mathrm{e}{-3}$.
+
+Over all ten histone tasks, the total lead of GBST-BERT is $+0.078$ MCC, of which tokenizer and
+normalization each explain about half.
 
 \subsection{Why the enhancer tasks are weak}\label{sec:enh}
 
@@ -452,15 +579,15 @@ ranges are wide (H3K4me2 $\pm0.212$, H3K4me3 $\pm0.180$), so single runs are unr
 
 Enhancers are the clear weakness: MCC 0.336 against 0.546 for the best paper model. Our logs show that
 these two tasks stand apart: validation scores far exceed test scores (gap 0.53 and 0.36 for
-GBST-BERT), while on the 16 other tasks the gap never exceeds 0.05. Transformer++ behaves the same
-way, so GBST is not the cause.
+GBST-BERT), while on the 16 other tasks the gap never exceeds 0.05. All four of our models behave this
+way, so neither GBST nor the normalization is the cause.
 
 To test whether this is a modelling problem at all, we trained a plain logistic regression on 4-mer
 frequencies, with no neural network and no pretraining (Table~\ref{tab:enh}). It shows the same drop
 on the enhancer tasks (0.79 to 0.44, and 0.78 to 0.30) and none on the controls. The gap is therefore
 a property of the dataset: what separates the classes in the training file transfers only partly to
-the test file. On the binary task this simple baseline even exceeds both of our models on test,
-which suggests that they fit training-specific patterns more closely than a 4-mer model can.
+the test file. On the binary task this simple baseline even exceeds all of our models on
+test, which suggests that they fit training-specific patterns more closely than a 4-mer model can.
 
 Two further points affect how these tasks should be read. First, 100 of the 400 test sequences are
 exact copies of training sequences, so the test score partly measures recall; the baseline's score
@@ -470,36 +597,76 @@ scores on these tasks; with 400 test sequences the estimates are also noisy.
 
 \section{Discussion and limitations}\label{sec:disc}
 
-\textbf{Answers to the research questions.} \emph{RQ1:} GBST does not measurably improve masked-base
-prediction; the final difference of 0.11 percentage points is too small to interpret with one run per
-model. \emph{RQ2:} on the NT benchmark GBST-BERT is ahead of its control on 16 of 18 tasks and has the
-best mean of seven models on 13.
-\emph{RQ3:} GBST does not form multi-base units; it settles on single bases.
+\textbf{Answers to the research questions.} \emph{RQ1:} GBST-BERT does not predict masked bases
+measurably better than Transformer++. GBST-T++ does, at the same learning rate, by 0.70 percentage points,
+but with one run per model this is an indication only. \emph{RQ2:} on the NT benchmark GBST-BERT is ahead
+of Transformer++ on 16 of 18 tasks and has the best mean of nine models on 13. \emph{RQ3:} GBST does not
+form multi-base units; in all three fully trained models it settles on single bases. \emph{RQ4:}
+tokenizer and normalization contribute about equally, and the pretraining learning rate has no consistent
+effect.
+
+\textbf{The tokenizer explains about half of the histone gain.} With only GBST-BERT and Transformer++, the
+gain could have come entirely from normalization or tuning. GBST-T++ rules this out for our runs: it
+differs from Transformer++ in the input module and still gains on 15 of 18 tasks. The effect of the
+module is therefore real in this comparison, but its name is misleading here. A module that puts over 92\%
+of its weight on single bases is not cutting DNA into learned units. What remains is the
+convolution over four bases, the pointwise layer and a small share of two-base blocks. We suspect the
+convolution, because it is the part that brings neighbouring bases together before the first attention
+layer, but we have not tested this.
+
+\textbf{Normalization matters as much as the tokenizer.} We did not expect this. LayerNorm with QK
+normalization is usually motivated by training stability
+\citep{dehghani2023vit22b,moralespastor2024charnabert}, and here it did not improve masked-base prediction: at $2\mathrm{e}{-3}$ the
+two GBST models end about 0.001 nats apart. Yet the model that has it fine-tunes better on 16 of
+18 tasks. One possible reason is that bounded attention scores make the pretrained encoder easier to adapt
+at the fairly high fine-tuning learning rates used here; we have not tested this. It is not a
+general protection against failed runs, as GBST-BERT itself collapsed on splice tasks at the paper's
+learning rates. For the design of small DNA models, the practical message is that such apparently minor
+choices deserve their own ablation, because they can be mistaken for the effect of a new module.
+
+\textbf{Relation to other learned DNA tokenizers.} MxDNA, DNAChunker and LDARNet report that
+learned units help on DNA, and the latter two describe units that follow functional sequence
+\citep{qiao2024mxdna,kim2026dnachunker,ledneva2026ldarnet}. Our result does not contradict them. In
+DNAChunker and LDARNet, the model has to choose boundaries because the sequence is shortened, whereas our
+GBST keeps one vector per base and is never forced to group them. This may be why it does not. It
+also means that a better score alone is weak evidence for learned units: our models improve without
+forming any.
 
 \textbf{Where the gains appear.} The NT gains are uneven. GBST-BERT has the best mean on 8 of 10 histone
-tasks and on all 3 splice tasks, and the differences from the control are largest on histone marks.
-Promoter scores are close to their ceiling for every model, so these tasks separate models little.
-Both groups with large gains may depend on sequence patterns that a short filter can capture, which
-would be compatible with a role for the convolution, but we have not tested this link.
+tasks and on all 3 splice tasks, and both the tokenizer and the normalization act mainly on histone marks.
+These sequences come from yeast, while all models were pretrained on human DNA, so the gains appear where
+the models must transfer to another genome. Promoter scores are close to their ceiling for every model, so
+these tasks separate models little. Histone tasks may depend on short sequence patterns that a
+local filter can capture, which would be compatible with a role for the convolution, but we have not
+tested this link.
 
-\textbf{Pretraining loss did not predict downstream behaviour.} The two models are nearly identical in
-masked-base prediction, yet they differ strongly on several downstream tasks. Pretraining loss alone
-would therefore have hidden the differences reported here. One possible reason is that the loss
+\textbf{Pretraining loss did not predict downstream behaviour.} GBST-T++ at $1\mathrm{e}{-2}$ has the
+lowest loss of the four models, but GBST-BERT, with a higher loss, beats it on 15 of 18 tasks. The three
+models with nearly identical loss differ strongly downstream. One possible reason is that the loss
 averages over all bases, most of which carry little task-relevant signal, whereas each task depends on
-specific patterns. This suggests evaluating small DNA models on downstream tasks as well as on loss.
+specific patterns. Small DNA models should therefore be compared on downstream tasks as well as on loss.
+
+\textbf{Short learning-rate checks can mislead.} The 500-step check ranked $2\mathrm{e}{-3}$ above
+$1\mathrm{e}{-2}$ for GBST-T++, and the full run reversed this order for the loss. With 10\% warm-up, a
+10,000-step run reaches its peak learning rate only after 1,000 steps, so a short run follows a very
+different schedule. The check was cheap, but we would now use it only to exclude learning rates that
+fail, not to rank those that work. It also leaves open whether GBST-BERT would improve at
+$1\mathrm{e}{-2}$.
 
 \textbf{Why GBST may prefer single bases.} We can offer hypotheses only. MLM asks for one base at each
 position, which may favour the block that keeps that position's identity most directly. Because masking
 acts on the input, longer blocks around a masked base also mix in the \texttt{[MASK]} token. The outcome
-also depends on training conditions: after 500 steps, the weight on single bases was 72\% at learning
-rate $5\mathrm{e}{-4}$ and 98\% at $2\mathrm{e}{-3}$. As we selected the learning rate by validation
-loss, the better-predicting of these two settings is also the one that uses longer blocks less. Whether GBST
-would use longer blocks with another objective, a longer context or downsampling remains open.
+also depends on training conditions: after 500 steps, the weight on single bases ranged from 72\% to 98\%
+across models and learning rates. In GBST-T++ at $1\mathrm{e}{-2}$ it rose from 76\% to 93\% between
+step 500 and the end of training, so in this model longer blocks lost weight as training went on. Whether
+GBST would use longer blocks with another objective, a longer context or downsampling remains open.
 
-\textbf{Training stability.} GBST-BERT is not uniformly more robust. It collapsed to one class on splice
-tasks at the paper's learning rates, and some histone tasks show wide ranges between seeds. Transformer++
-shows such ranges as well, for example on splice donors ($\pm0.117$). Mean scores should therefore be
-read together with their ranges, and single runs can mislead on these tasks.
+\textbf{Training stability.} No model is uniformly robust. GBST-BERT collapsed to one class on splice
+tasks at the paper's learning rates, and some of its histone tasks show wide ranges between seeds.
+GBST-T++ at $1\mathrm{e}{-2}$ had three failed donor runs out of ten, at a fine-tuning learning rate that
+had looked best on the first three seeds. Transformer++ shows wide ranges as well, for example on splice
+donors ($\pm0.117$). Three seeds were thus too few to choose a safe setting, mean scores should be read
+together with their ranges, and single runs can mislead on these tasks.
 
 \textbf{What the enhancer result means for benchmarking.} The diagnosis in Section~\ref{sec:enh} applies
 to any model evaluated on these two tasks, including published ones. High validation scores are not
@@ -507,24 +674,29 @@ evidence of good test performance here, duplicated sequences inflate test scores
 sequences small differences are unreliable. Our analysis does not show that these tasks are unusable,
 and it does not explain why some models score higher on them.
 
-\textbf{What cannot be claimed yet.} We have not shown that \emph{tokenization} causes the gain. GBST
-reads single bases, so learned multi-base units cannot explain it. We suspect the convolution, but this
-is a hypothesis. The two models also differ in normalization and in how their pretraining learning rate
-was chosen, and either difference could contribute. The comparison with published models is also
-limited: they were tuned per model, while we reused settings chosen for DNA-xLSTM-PH.
+\textbf{What cannot be claimed yet.} We have not shown that learned \emph{multi-base units} cause any gain;
+GBST reads single bases. We have not shown which part of GBST helps, nor whether LayerNorm or QK
+normalization is responsible for the normalization effect. The split into halves describes one path from
+Transformer++ to GBST-BERT. The missing fourth combination, a single-base embedding with LayerNorm and QK
+normalization, would show whether the two effects simply add up. The comparison with published models is
+also limited: they were tuned per model, while we reused settings chosen for DNA-xLSTM-PH.
 
 \textbf{Further limitations.}
 \begin{itemize}
-  \item \emph{One pretraining run per model.} Variation from pretraining is unmeasured, and the
-  fine-tuning repeats capture only part of the uncertainty.
+  \item \emph{One pretraining run per configuration.} Variation from pretraining is unmeasured, and the
+  fine-tuning repeats capture only part of the uncertainty. This applies to every comparison between our
+  models, including the split in Section~\ref{sec:decomp}.
+  \item \emph{Order of the experiments.} GBST-T++ was designed after the first two models had been
+  evaluated on the test sets. No setting was chosen on test data, but the question it answers was.
   \item \emph{Unequal data exposure.} A data-loader bug corrupted 0.35\% of sequences during GBST-BERT's
-  first 3,000 steps. Corrupted reads stayed within their data split. Transformer++ was trained after the
-  fix, so only GBST-BERT saw this data.
+  first 3,000 steps. Corrupted reads stayed within their data split. All other models were trained after
+  the fix, so only GBST-BERT saw this data. This affects the normalization comparison, but not the
+  tokenizer and learning-rate comparisons.
   \item \emph{Reading of ChaRNABERT.} We added a pointwise layer inferred from its parameter table, used
   blocks that contain each position, used standard SwiGLU, and chose the maximum block size of 4
   ourselves. A different reading could change the results.
   \item \emph{Fine-tuning details.} Settings came from another architecture and were tuned only on splice
-  tasks. This applies equally to both of our models.
+  tasks. This applies equally to all of our models.
   \item \emph{Scope.} We tested one model size, one context length and classification tasks only.
   Nothing here supports clinical use.
 \end{itemize}
@@ -532,22 +704,25 @@ limited: they were tuned per model, while we reused settings chosen for DNA-xLST
 \section{Conclusion}
 
 We transferred ChaRNABERT's learned tokenizer to human DNA at the 2M-parameter scale of DNA-xLSTM and
-compared it with a same-shape control in pretraining and on 18 downstream tasks. Three findings stand
-out. First, GBST-BERT is a competitive small DNA model: it has the best mean of seven models on 13 of 18
-NT tasks, and it exceeds its control on 16 of them. Second, the tokenizer did not
-behave as motivated: it chose single bases and formed no multi-base units, so the improvement, if it
-comes from GBST at all, must have another source. Third, the weak enhancer scores coincide with a
-train--test mismatch and duplicated sequences in the benchmark, which matters for anyone comparing
-models on these two tasks.
+compared it with same-shape models in pretraining and on 18 downstream tasks. Four findings stand
+out. First, GBST-BERT is a competitive small DNA model: it has the best mean of nine models on 13 of 18
+NT tasks, and it exceeds Transformer++ on 16 of them. Second, this lead has two sources of similar size:
+the GBST input module and the normalization of the encoder. The pretraining learning rate is not one of
+them. Third, the tokenizer did not behave as motivated: it chose single bases and formed no multi-base
+units in any fully trained model, so its benefit must come from another part of the module. Fourth, the
+weak enhancer scores coincide with a train--test mismatch and duplicated sequences in the benchmark, which
+matters for anyone comparing models on these two tasks.
 
 The most useful next experiments follow directly from these findings:
 \begin{enumerate}
-  \item \emph{Ablation of GBST.} Train the same model with an embedding table instead of GBST. If it
-  matches GBST-BERT, the gain comes from normalization or tuning rather than from GBST.
+  \item \emph{Repeated pretraining.} Pretrain each configuration with several seeds. This is now the main
+  uncertainty behind every comparison in this report.
   \item \emph{Convolution only.} Keep the convolution and remove the block selection. If this variant
-  matches GBST-BERT, local mixing explains the gain, and a much simpler module would be enough.
-  \item \emph{Repeated pretraining.} Pretrain each model with several seeds to measure the variation
-  that is currently unknown.
+  matches GBST, local mixing explains the tokenizer effect, and a much simpler module would be enough.
+  \item \emph{The missing combination.} Train a single-base embedding with LayerNorm and QK normalization,
+  and test the two normalization changes separately.
+  \item \emph{GBST-BERT at $1\mathrm{e}{-2}$.} The short check never tested this value, and GBST-T++
+  reached its lowest loss there.
   \item \emph{Conditions that favour longer blocks.} Test other learning rates, longer contexts and
   other objectives such as UL2, which the code already supports.
   \item \emph{Fairer fine-tuning.} Run the same hyperparameter search for our models as the paper ran
@@ -557,22 +732,27 @@ The most useful next experiments follow directly from these findings:
 \end{enumerate}
 
 The practical lesson of this work is that a good benchmark score does not by itself explain what a model
-has learned. Looking inside the model and at the data changed both of the interpretations we started
-with: that GBST learns useful DNA units, and that weak enhancer scores are a modelling problem.
+has learned, nor which of its parts deserves the credit. Looking inside the model, adding one control and
+examining the data changed three interpretations we might otherwise have kept: that GBST learns useful DNA
+units, that a gain over the control belongs to the tokenizer alone, and that weak enhancer scores are a
+modelling problem.
 
 \section*{Code and reproducibility}
 
 {\raggedright
 \begin{itemize}
   \item Repository (branch \texttt{charna-gbst}):\\ {\small\url{\repo}}
-  \item Full notebook, executed, with every step, table and figure:\\
+  \item Full notebook for GBST-BERT and Transformer++, executed:\\
   {\small\url{\notebook}}
-  \item Fine-tuned NT models:\\ {\small\url{\repo/releases/tag/nt-finetuned-models}}
+  \item Fine-tuned NT models (GBST-BERT and Transformer++):\\ {\small\url{\repo/releases/tag/nt-finetuned-models}}
 \end{itemize}
 }
 
-The notebook re-computes the data statistics, the final test of both pretrained models, the GBST
-analysis, all tables and figures, the enhancer diagnosis, and one fine-tuning job per benchmark. It
+The notebook covers GBST-BERT and Transformer++: it re-computes the data statistics, the final test of both
+models, the GBST analysis, their tables and figures, the enhancer diagnosis, and one fine-tuning job. The
+GBST-T++ runs were added later. Their scripts are in \texttt{scripts\_charna/server/}, and the scores of
+every seed, the loss curves and the code that draws this report's tables and figures are in
+\texttt{docs/report\_neurips/}. The notebook
 loads the saved results of the original pretraining and fine-tuning runs; setting its switches
 to \texttt{True} repeats those long runs with the same scripts.
 
@@ -596,7 +776,8 @@ Table~\ref{tab:settings} lists the main settings and their sources.
     Masking & 15\% of positions; 80\% \texttt{[MASK]}, 10\% random, 10\% unchanged [Bio-xLSTM App.~C.5] \\
     Batch & 1,024 sequences of 1,024 bases per step [Bio-xLSTM App.~C.5] \\
     Optimizer & AdamW, $\beta=(0.9,0.95)$, weight decay 0.1, 10\% warm-up, cosine decay [Bio-xLSTM Table A4] \\
-    Learning rate & GBST-BERT $2\mathrm{e}{-3}$ (our search); Transformer++ $1\mathrm{e}{-2}$ [Bio-xLSTM Table A3] \\
+    Learning rate & GBST-BERT $2\mathrm{e}{-3}$ (our search); Transformer++ $1\mathrm{e}{-2}$ [Bio-xLSTM Table A3]; GBST-T++ both \\
+    Normalization & GBST-BERT: LayerNorm and QK normalization; GBST-T++ and Transformer++: RMSNorm \\
     Precision & 32-bit; our GPUs (GTX 1080 Ti, RTX 2080 Ti, Quadro GV100) have no bf16 \\
     \bottomrule
   \end{tabularx}
@@ -609,5 +790,34 @@ Table~\ref{tab:settings} lists the main settings and their sources.
   \captionof{table}{The 18 NT tasks. Learning rate and batch size: Bio-xLSTM Table A5, DNA-xLSTM-PH column.}
   \resizebox{\linewidth}{!}{\input{tables/nt_tasks.tex}}
 \end{center}
+
+The splice acceptor and donor settings in this table were replaced after the check in
+Section~\ref{sec:setup}. Table~\ref{tab:splicelr} lists the learning rates used.
+
+\begin{center}
+  \small
+  \captionof{table}{Fine-tuning learning rates chosen by validation score (batch size 128).}\label{tab:splicelr}
+  \begin{tabular}{lcccc}
+    \toprule
+    Task & GBST-BERT & GBST-T++ ($2\mathrm{e}{-3}$) & GBST-T++ ($1\mathrm{e}{-2}$) & Transformer++ \\
+    \midrule
+    splice\_sites\_acceptors & $1\mathrm{e}{-3}$ & $1\mathrm{e}{-3}$ & $2\mathrm{e}{-3}$ & $2\mathrm{e}{-3}$ \\
+    splice\_sites\_donors & $1\mathrm{e}{-3}$ & $1\mathrm{e}{-3}$ & $3\mathrm{e}{-3}$ & $1\mathrm{e}{-3}$ \\
+    \bottomrule
+  \end{tabular}
+\end{center}
+
+\clearpage
+\begin{landscape}
+\section{All nine models}\label{app:full}
+
+\begin{center}
+  \scriptsize
+  \setlength{\tabcolsep}{2.5pt}
+  \captionof{table}{NT benchmark test scores of all nine models, mean $\pm$ range over 10 seeds. The first
+  five columns are Bio-xLSTM Table 1; the last four are ours. Bold: best mean (ties counted for each model).}
+  \resizebox{\linewidth}{!}{\input{tables/nt_all.tex}}
+\end{center}
+\end{landscape}
 
 \end{document}
